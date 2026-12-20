@@ -22,6 +22,16 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// discardResponseWriter, RequireAuth kontrolünün 401 yanıtını istemciye göndermeden
+// yalnızca oturumun geçerli olup olmadığını anlamak için kullanılır.
+type discardResponseWriter struct {
+	header http.Header
+}
+
+func (d *discardResponseWriter) Header() http.Header         { return d.header }
+func (d *discardResponseWriter) Write(b []byte) (int, error) { return len(b), nil }
+func (d *discardResponseWriter) WriteHeader(int)             {}
+
 func main() {
 	if err := config.LoadEnv(".env"); err != nil {
 		log.Println("Uyarı: .env dosyası bulunamadı, ortam değişkenleri kullanılıyor.")
@@ -132,7 +142,23 @@ func main() {
 		staticFS.ServeHTTP(w, r)
 	})))
 
-	mux.HandleFunc("GET /{$}", app.HomeHandler)
+	// Kök adres: oturum geçerliyse /dashboard, değilse /auth yönlendirmesi
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+
+		authenticated := false
+		checkAuth := middleware.RequireAuth(rdb, func(_ http.ResponseWriter, _ *http.Request) {
+			authenticated = true
+		})
+		checkAuth(&discardResponseWriter{header: make(http.Header)}, r)
+
+		if authenticated {
+			http.Redirect(w, r, "/dashboard", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, "/auth", http.StatusFound)
+	})
+
 	mux.HandleFunc("GET /auth", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "web/auth.html")
 	})
