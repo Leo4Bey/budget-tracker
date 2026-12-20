@@ -1,0 +1,15 @@
+services:
+  redis:
+    image: redis:alpine
+    container_name: butce-redis
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: butce-rabbit
+    ports:
+      - "5672:5672"   # Go uygulamasının bağlanacağı port
+      - "15672:15672" # Tarayıcıdan yönetim paneli portu (Kullanıcı: guest, Şifre: guest)
+
+# docker compose up -d (Hepsini ayağa kaldırmak için)

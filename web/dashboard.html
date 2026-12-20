@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BiBütçe - Kişisel Bütçe Takip Paneli</title>
+  <link rel="stylesheet" href="/static/css/common.css?v=1" />
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=1" />
+</head>
+<body>
+
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand-bar">
+        <div class="brand-icon">B</div>
+        <div>
+          <div class="brand-title">BiBütçe</div>
+          <div class="brand-sub" id="sidebarAccountType" style="display:none;">Finansal Takip</div>
+        </div>
+      </div>
+
+
+      <nav class="nav-list">
+
+        <a href="#cardCategory" class="nav-item" onclick="focusSection(event, 'cardCategory', this)">
+          <span class="nav-left">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span>Kategori Dağılımı</span>
+          </span>
+        </a>
+
+        <a href="#cardLimits" class="nav-item" onclick="focusSection(event, 'cardLimits', this)">
+          <span class="nav-left">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M3 3v18h18M9 17V9m4 8V5m4 12v-6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span>Limitler</span>
+          </span>
+        </a>
+
+        <a href="#cardTransactions" class="nav-item" onclick="focusSection(event, 'cardTransactions', this)">
+          <span class="nav-left">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M7 10l5-6 5 6M17 14l-5 6-5-6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span>İşlemler</span>
+          </span>
+        </a>
+
+        <a href="#duzenli-giderler" class="nav-item" onclick="focusSection(event, 'duzenli-giderler', this)">
+          <span class="nav-left">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect height="18" rx="2" width="18" x="3" y="4"></rect>
+              <path d="M16 2v4M8 2v4M3 10h18" stroke-linecap="round"></path>
+            </svg>
+            <span>Düzenli Giderler/ Gelirler</span>
+          </span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="profile-box">
+        <div class="profile-left">
+          <div class="avatar" id="userInitials">--</div>
+          <div class="profile-info">
+            <div class="profile-name" id="sidebarFullName">Yükleniyor...</div>
+            <div class="profile-email" id="sidebarEmail">...</div>
+          </div>
+        </div>
+        <button type="button" class="logout-icon-btn" onclick="handleLogout()" title="Çıkış Yap" aria-label="Çıkış Yap">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main" id="panel">
+    <header class="topbar">
+      <div>
+        <div class="title-row">
+          <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Menüyü Aç">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <h1 class="page-title" id="welcomeHeading">Genel Bakış</h1>
+          <span class="badge-emerald" id="accountBadge">Aktif Dönem</span>
+        </div>
+      </div>
+
+            <div class="topbar-actions">
+                <div class="month-picker" id="monthPickerContainer">
+                  <button type="button" class="month-arrow" onclick="changeMonth(-1)" aria-label="Önceki Ay">‹</button>
+                  <button type="button" class="month-label" onclick="toggleMonthPopover()" title="Ay ve Yıl Seç">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <rect height="18" rx="2" width="18" x="3" y="4"></rect>
+                      <path d="M16 2v4M8 2v4M3 10h18"></path>
+                    </svg>
+                    <span id="currentMonthLabel">Aralık 2026</span>
+                    <span style="font-size:10px;color:var(--soft);">▾</span>
+                  </button>
+                  <button type="button" id="nextMonthBtn" class="month-arrow" onclick="changeMonth(1)" aria-label="Sonraki Ay">›</button>
+
+                  <div id="monthPopover" class="month-popover hidden">
+                    <div class="picker-year-bar">
+                      <button type="button" class="month-arrow" onclick="changePickerYear(-1)" aria-label="Önceki Yıl">‹</button>
+                      <span class="picker-year-title" id="pickerYearLabel">2026</span>
+                      <button type="button" id="pickerNextYearBtn" class="month-arrow" onclick="changePickerYear(1)" aria-label="Sonraki Yıl">›</button>
+                    </div>
+                    <div class="month-grid" id="monthGrid"></div>
+                    <div class="picker-footer">
+                      <button type="button" class="link-action" onclick="jumpToCurrentMonth()">Bu Aya Dön</button>
+                    </div>
+                  </div>
+                </div>
+
+
+            <button type="button" id="topAddTxBtn" class="btn-primary" onclick="openTxModal()">
+              <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path d="M12 4.5v15m7.5-7.5h-15" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <span>İşlem Ekle</span>
+            </button>
+
+            <button type="button" id="exportExcelBtn" class="btn-export" onclick="downloadExcel()" title="Seçili ayın gelir-giderlerini Excel (.xlsx) olarak indir">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <span>Excel İndir</span>
+              <span id="exportQuotaBadge" class="quota-pill">-/-</span>
+            </button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- METRIC CARDS -->
+      <section class="metrics-grid">
+        <article class="card">
+          <div class="metric-top">
+            <span class="metric-label">Toplam Gelir</span>
+            <div class="metric-icon icon-emerald">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="metric-value" id="totalIncome">₺ 0,00</div>
+          <div class="metric-foot">
+            <span class="pill-emerald">Gelir Akışı</span>
+            <span class="metric-note">kayıtlı toplam gelir</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="metric-top">
+            <span class="metric-label">Toplam Gider</span>
+            <div class="metric-icon icon-rose">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M2.25 6 9 12.75l4.286-4.286a11.948 11.948 0 0 1 4.306 6.43l.776 2.898m0 0 3.182-5.511m-3.182 5.51-5.511-3.181" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="metric-value" id="totalExpense">₺ 0,00</div>
+          <div class="metric-foot">
+            <span class="pill-rose" id="expenseRatioBadge">%0 bütçe oranı</span>
+            <span class="metric-note">toplam gelirden kullanılan</span>
+          </div>
+        </article>
+
+        <article class="card card-balance">
+          <div class="metric-top">
+            <span class="metric-label">Kalan Bütçe</span>
+            <div class="metric-icon">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 12a2.25 2.25 0 0 0-2.25-2.25H15a3 3 0 1 1-6 0H5.25A2.25 2.25 0 0 0 3 12m18 0v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="metric-value" id="netBalance">₺ 0,00</div>
+          <div class="metric-foot">
+            <span class="pill-teal-glass" id="savingsRatioBadge">%0 Net Tasarruf</span>
+            <span class="metric-note">Güncel net bakiye</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- MID SECTION: DONUT + LIMITS -->
+      <section class="mid-grid" id="limitler">
+        <article class="card" id="cardCategory">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Kategori Dağılımı</h2>
+              <p class="card-sub">Kayıtlı giderlerinizin kategori bazlı dökümü</p>
+            </div>
+            <span class="tag-teal" id="categoryCountBadge">0 Kategori</span>
+          </div>
+
+          <div class="donut-layout">
+            <div class="donut-wrap">
+              <svg id="donutSvg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" fill="transparent" r="38" stroke="#f1f5f9" stroke-width="14"></circle>
+              </svg>
+              <div class="donut-center">
+                <span class="donut-center-label">Toplam</span>
+                <span class="donut-center-val" id="donutTotalLabel">₺0</span>
+              </div>
+            </div>
+            <div class="legend-list" id="categoryLegend">
+              <div class="empty-cell">Henüz gider kaydı bulunmuyor.</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CANLI KATEGORİ LİMİTLERİ -->
+        <article class="card" id="cardLimits">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Kategori Limitleri</h2>
+              <p class="card-sub">Aylık harcama hedefleri ve aşım eşikleri</p>
+            </div>
+            <div class="card-head-actions">
+              <span class="tag-amber">
+                <span class="dot-amber"></span>
+                Eşik: %80
+              </span>
+              <button type="button" class="link-action" onclick="openLimitModal()">+ Limit Ekle</button>
+            </div>
+          </div>
+
+          <div id="limitsList" class="limits-list">
+            <div class="empty-cell">Limitler yükleniyor...</div>
+          </div>
+
+          <div class="limits-foot">
+            <span>Kesikli çizgi = %80 eşik uyarısı</span>
+            <span class="danger-note">%100 üzeri = Bütçe Aşımı</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- BOTTOM SECTION: TRANSACTIONS + RECURRING BILLS -->
+      <section class="bottom-grid" id="islemler">
+        <article class="card" id="cardTransactions">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <h2 class="card-title">Son İşlemler</h2>
+              <span class="card-sub" id="txCount">0 kayıt</span>
+            </div>
+            <button type="button" id="tableAddTxBtn" class="link-action" onclick="openTxModal()">+ Yeni Ekle</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tarih</th>
+                  <th>Açıklama</th>
+                  <th>Kategori</th>
+                  <th class="right">Tutar</th>
+                  <th class="right" style="width:32px;"></th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody">
+                <tr>
+                  <td colspan="4" class="empty-cell">Kayıtlar yükleniyor...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- CANLI YAKLAŞAN DÜZENLİ GİDERLER -->
+        <article class="card" id="duzenli-giderler">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Düzenli Gelir & Giderler</h2>
+              <span class="card-sub" id="recCount">0 kayıt</span>
+            </div>
+            <button type="button" class="link-action" onclick="openRecModal()">+ Ekle</button>
+          </div>
+
+          <ul id="recurringList" class="bills-list">
+            <li class="empty-cell">Düzenli kayıtlar yükleniyor...</li>
+          </ul>
+
+          <div id="recurringNetBox" style="margin-top:14px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+            <span style="color:var(--muted);font-weight:600;">Aylık Sabit Net</span>
+            <strong id="recurringNetValue" style="color:var(--text);">₺0,00</strong>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <footer>© 2026 BiBütçe</footer>
+  </main>
+
+  <!-- MODAL 1: YENİ İŞLEM -->
+    <div id="txModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('txModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">Yeni İşlem Ekle</h3>
+        <button type="button" class="modal-close" onclick="closeModal('txModal')">×</button>
+      </div>
+      <div id="txAlert" class="tx-alert"></div>
+      <form onsubmit="handleCreateTransaction(event)">
+        <div class="type-toggle">
+          <button type="button" id="btnExpense" class="type-btn active-expense" onclick="setTxType('EXPENSE')">Gider (-)</button>
+          <button type="button" id="btnIncome" class="type-btn" onclick="setTxType('INCOME')">Gelir (+)</button>
+        </div>
+        <div class="form-group">
+          <label for="txTitle">İşlem Açıklaması</label>
+          <input type="text" id="txTitle" placeholder="Örn: Market Alışverişi" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="txAmount">Tutar (₺)</label>
+            <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="0.00" required />
+          </div>
+          <div class="form-group">
+            <label for="txCategory">Kategori</label>
+            <select id="txCategory" onchange="toggleCustomCategory('txCategory', 'txCategoryCustom')" required></select>
+            <input type="text" id="txCategoryCustom" maxlength="25" placeholder="Özel kategori adı" style="display:none; margin-top:8px;" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('txModal')">İptal</button>
+          <button type="submit" id="txSubmitBtn" class="btn-primary">İşlemi Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- MODAL 2: KATEGORİ LİMİTİ EKLE / GÜNCELLE -->
+  <div id="limitModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">Kategori Limiti Belirle</h3>
+        <button type="button" class="modal-close" onclick="closeModal('limitModal')" aria-label="Kapat">×</button>
+      </div>
+      <div id="limitAlert" class="tx-alert"></div>
+      <form onsubmit="handleSaveLimit(event)">
+        <div class="form-group">
+          <label for="limitCategory">Kategori</label>
+          <select id="limitCategory" onchange="toggleCustomCategory('limitCategory', 'limitCategoryCustom')" required></select>
+          <input type="text" id="limitCategoryCustom" maxlength="25" placeholder="Özel kategori adı" style="display:none; margin-top:8px;" />
+        </div>
+        <div class="form-group">
+          <label for="limitAmount">Aylık Limit (₺)</label>
+          <input type="number" id="limitAmount" step="0.01" min="0.01" required placeholder="4000" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('limitModal')">İptal</button>
+          <button type="submit" id="limitSubmitBtn" class="btn-primary">Limiti Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: DÜZENLİ GİDER EKLE -->
+  <div id="recModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">Düzenli Gelir/Gider Ekle</h3>
+        <button type="button" class="modal-close" onclick="closeModal('recModal')" aria-label="Kapat">×</button>
+      </div>
+      <div id="recAlert" class="tx-alert"></div>
+      <form onsubmit="handleCreateRecurring(event)">
+        <div class="type-toggle">
+          <button type="button" id="btnRecExpense" class="type-btn active-expense" onclick="setRecType('EXPENSE')">Gider (-)</button>
+          <button type="button" id="btnRecIncome" class="type-btn" onclick="setRecType('INCOME')">Gelir (+)</button>
+        </div>
+        <div class="form-group">
+          <label for="recTitle">Gider Adı</label>
+          <input type="text" id="recTitle" minlength="2" maxlength="120" required placeholder="Örn. İnternet Faturası" />
+        </div>
+        <div class="form-group">
+          <label for="recVendor">Kurum / Sağlayıcı (opsiyonel)</label>
+          <input type="text" id="recVendor" maxlength="100" placeholder="Örn. Türk Telekom, Netflix" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="recAmount">Tutar (₺)</label>
+            <input type="number" id="recAmount" step="0.01" min="0.01" required placeholder="350" />
+          </div>
+          <div class="form-group">
+            <label for="recDueDay">Ödeme Günü (1-31)</label>
+            <input type="number" id="recDueDay" min="1" max="31" required placeholder="20" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="recCategory">Kategori</label>
+          <select id="recCategory" onchange="toggleCustomCategory('recCategory', 'recCategoryCustom')" required></select>
+          <input type="text" id="recCategoryCustom" maxlength="25" placeholder="Özel kategori adı" style="display:none; margin-top:8px;" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('recModal')">İptal</button>
+          <button type="submit" id="recSubmitBtn" class="btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script src="/static/js/dashboard.js?v=1"></script>
+</body>
+</html>

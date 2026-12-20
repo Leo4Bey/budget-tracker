@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BiBütçe — Giriş & Kayıt</title>
+  <link rel="stylesheet" href="/static/css/common.css?v=1" />
+  <link rel="stylesheet" href="/static/css/auth.css?v=1" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge">B</div>
+        <span>BiBütçe</span>
+      </div>
+      <div class="header-right">
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="shell">
+      <section class="left-panel">
+        <div>
+          <div class="pill">
+            <span class="dot"></span>
+            <span id="badgeText">Finansal Özgürlüğüne Hoş Geldin</span>
+          </div>
+          <h1 id="mainTitle">BiBütçe'ye Giriş Yap</h1>
+          <p class="subtitle" id="mainSubtitle">
+            Bütçeni kontrol et, harcamalarını takip et ve bireysel ya da kurumsal hesabını yönet.
+          </p>
+        </div>
+
+        <div class="mode-tabs">
+          <button type="button" class="mode-btn active" id="tabLogin" onclick="setMode('login')">Giriş Yap</button>
+          <button type="button" class="mode-btn" id="tabRegister" onclick="setMode('register')">Kayıt Ol</button>
+        </div>
+
+        <div id="alertBox" class="alert"></div>
+
+        <!-- GİRİŞ FORMU -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="field">
+            <label for="loginEmail">E-posta Adresi</label>
+            <input type="email" id="loginEmail" placeholder="ornek@bibutce.com" required />
+          </div>
+          <div class="field">
+            <label for="loginPassword">Şifre</label>
+            <input type="password" id="loginPassword" placeholder="••••••••••••" required />
+          </div>
+          <div class="forgot-link-wrap">
+            <button type="button" class="auth-link-btn" onclick="openForgotStep()">Şifremi Unuttum?</button>
+          </div>
+          <button type="submit" class="submit-btn" id="loginBtn">Giriş Yap →</button>
+        </form>
+
+        <!-- KAYIT FORMU (BİREYSEL & KURUMSAL) -->
+        <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+          <div class="account-type-row">
+            <div class="type-card active" id="cardIndividual" onclick="selectAccountType('INDIVIDUAL')">
+              <span>Bireysel Hesap</span>
+            </div>
+            <div class="type-card" id="cardCorporate" onclick="selectAccountType('CORPORATE')">
+              <span>Kurumsal Hesap</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regFullName" id="fullNameLabel">Ad Soyad</label>
+            <input type="text" id="regFullName" minlength="2" maxlength="100" placeholder="Ad Soyad" required />
+          </div>
+
+          <div class="field">
+            <label for="regEmail">E-posta Adresi</label>
+            <input type="email" id="regEmail" maxlength="150" placeholder="ornek@bibutce.com" required />
+          </div>
+
+          <div class="field">
+            <label for="regPassword">Şifre (6-72 karakter)</label>
+            <input type="password" id="regPassword" minlength="6" maxlength="72" placeholder="En az 6 karakter" required />
+          </div>
+
+          <div id="corporateBox" class="corp-box">
+            <div class="field">
+              <label for="regCompanyName">Şirket Unvanı</label>
+              <input type="text" id="regCompanyName" maxlength="150" placeholder="Şirket Adı A.Ş." />
+            </div>
+            <div class="grid-2">
+              <div class="field" style="margin-bottom:0;">
+                <label for="regTaxNumber">Vergi Numarası</label>
+                <input type="text" id="regTaxNumber" maxlength="20" placeholder="1234567890" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="regTaxOffice">Vergi Dairesi</label>
+                <input type="text" id="regTaxOffice" maxlength="100" placeholder="Çukurova" />
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="submit-btn" id="registerBtn">Hesap Oluştur</button>
+        </form>
+
+        <!-- E-POSTA DOĞRULAMA FORMU -->
+        <form id="verifyForm" class="hidden" onsubmit="handleVerify(event)">
+          <div class="verify-meta">
+            <strong id="verifyTargetEmail">ornek@bibutce.com</strong> adresine gönderilen 6 haneli doğrulama kodunu girin. Kod 10 dakika boyunca geçerlidir.
+          </div>
+
+          <div class="field">
+            <label for="verifyCode">6 Haneli Doğrulama Kodu</label>
+            <input
+              type="text"
+              id="verifyCode"
+              class="verify-code-input"
+              maxlength="6"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              required
+            />
+          </div>
+
+          <button type="submit" class="submit-btn" id="verifyBtn">Hesabı Doğrula →</button>
+          <button type="button" class="secondary-btn" id="resendBtn" onclick="handleResendCode()">Kodu Tekrar Gönder</button>
+        </form>
+
+              <form id="forgotForm" class="hidden" onsubmit="handleForgotPassword(event)">
+        <p class="reset-meta">Hesabına kayıtlı e-posta adresini gir. Sana 6 haneli bir şifre sıfırlama kodu göndereceğiz.</p>
+        <div class="form-group">
+          <label for="forgotEmail">E-posta Adresi</label>
+          <input type="email" id="forgotEmail" placeholder="ornek@mail.com" required />
+        </div>
+        <br>
+        <button type="submit" id="forgotSubmitBtn" class="submit-btn">Sıfırlama Kodu Gönder</button>
+        <div class="auth-sub-actions">
+          <button type="button" class="auth-link-btn" onclick="backToLogin()">← Giriş Ekranına Dön</button>
+        </div>
+      </form>
+
+      <form id="resetForm" class="hidden" onsubmit="handleResetPassword(event)">
+        <p class="reset-meta"><strong id="resetTargetEmail"></strong> adresine gönderilen 6 haneli kodu ve yeni şifreni gir.</p>
+        <div class="form-group">
+          <label for="resetCode">6 Haneli Kod</label>
+          <input type="text" id="resetCode" inputmode="numeric" maxlength="6" placeholder="000000" required />
+        </div>
+        <div class="form-group">
+          <label for="resetNewPassword">Yeni Şifre (6-72 karakter)</label>
+          <input type="password" id="resetNewPassword" minlength="6" maxlength="72" placeholder="••••••••" required />
+        </div>
+        <div class="form-group">
+          <label for="resetNewPasswordConfirm">Yeni Şifre (Tekrar)</label>
+          <input type="password" id="resetNewPasswordConfirm" minlength="6" maxlength="72" placeholder="••••••••" required />
+        </div>
+        <br>
+        <button type="submit" id="resetSubmitBtn" class="submit-btn">Şifreyi Güncelle</button>
+        <div class="auth-sub-actions">
+          <button type="button" id="resetResendBtn" class="auth-link-btn" onclick="handleResendResetCode()">Kodu Tekrar Gönder</button>
+          <button type="button" class="auth-link-btn" onclick="backToLogin()">← Girişe Dön</button>
+        </div>
+      </form>
+
+      </section>
+
+      <aside class="right-panel">
+        <div class="top-badges">
+          <div class="status-chip">Bireysel &amp; Kurumsal</div>
+        </div>
+
+        <div class="preview-card">
+          <div class="preview-top">
+            <div>
+              <div style="font-size:11px;font-weight:700;color:var(--soft);letter-spacing:0.04em;">KASIM 2026 GENEL GÖRÜNÜM</div>
+              <div class="metric-row">
+                <span class="metric-val">₺24.850</span>
+                <span class="tag-green">%68 Tasarruf</span>
+              </div>
+            </div>
+            <span class="tag-green">-%18 Harcama Azaldı</span>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--muted);">
+            <span>Aylık Limit Kullanımı (₺36.500 Hedef)</span>
+            <span style="color:var(--text);font-weight:700;">₺11.650 Harcandı</span>
+          </div>
+          <div class="bar-bg">
+            <div class="bar-fill"></div>
+          </div>
+
+          <div class="cat-grid">
+            <div class="cat-item">
+              <div class="cat-title">EV &amp; KİRA</div>
+              <div class="cat-amount">₺12.000</div>
+              <div class="cat-note">Düzenli Ödendi</div>
+            </div>
+            <div class="cat-item">
+              <div class="cat-title">MARKET &amp; GIDA</div>
+              <div class="cat-amount">₺3.400</div>
+              <div class="cat-note">Hedefin Altında</div>
+            </div>
+            <div class="cat-item">
+              <div class="cat-title">ALTYAPI &amp; GİDER</div>
+              <div class="cat-amount">₺1.850</div>
+              <div class="cat-note">Kurumsal / Bireysel</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600;">
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <span>© 2026 BiBütçe.</span>
+    </div>
+  </footer>
+  <script src="/static/js/auth.js?v=1"></script>
+</body>
+</html>
