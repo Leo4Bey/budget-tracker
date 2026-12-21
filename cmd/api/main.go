@@ -233,6 +233,32 @@ func main() {
 		),
 	)
 
+	mux.HandleFunc("GET /api/goals",
+		middleware.RateLimit(rdb, "goals_list", 60, time.Minute,
+			middleware.RequireAuth(rdb, app.ListGoalsHandler),
+		),
+	)
+	mux.HandleFunc("POST /api/goals",
+		middleware.RateLimit(rdb, "goals_write", 30, time.Minute,
+			middleware.RequireAuth(rdb, app.CreateGoalHandler),
+		),
+	)
+	mux.HandleFunc("POST /api/goals/{id}/contribute",
+		middleware.RateLimit(rdb, "goals_write", 30, time.Minute,
+			middleware.RequireAuth(rdb, app.ContributeGoalHandler),
+		),
+	)
+	mux.HandleFunc("DELETE /api/goals/{id}",
+		middleware.RateLimit(rdb, "goals_write", 30, time.Minute,
+			middleware.RequireAuth(rdb, app.DeleteGoalHandler),
+		),
+	)
+	mux.HandleFunc("GET /api/badges",
+		middleware.RateLimit(rdb, "badges_list", 60, time.Minute,
+			middleware.RequireAuth(rdb, app.GetBadgesHandler),
+		),
+	)
+
 	// Kategori Limitleri
 	mux.HandleFunc("POST /api/limits",
 		middleware.RateLimit(rdb, "set_limit", 20, time.Minute,

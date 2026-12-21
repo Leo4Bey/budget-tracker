@@ -75,3 +75,26 @@ CREATE TABLE IF NOT EXISTS excel_exports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_excel_exports_user_month ON excel_exports (user_id, export_month);
+
+
+CREATE TABLE IF NOT EXISTS savings_goals (
+    id             SERIAL PRIMARY KEY,
+    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title          VARCHAR(120) NOT NULL,
+    target_amount  NUMERIC(12, 2) NOT NULL CHECK (target_amount > 0),
+    current_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (current_amount >= 0),
+    completed_at   TIMESTAMPTZ,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_savings_goals_user ON savings_goals (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_badges (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    badge_code VARCHAR(50) NOT NULL,
+    earned_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_user_badges UNIQUE (user_id, badge_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges (user_id);

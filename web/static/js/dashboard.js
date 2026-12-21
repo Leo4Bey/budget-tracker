@@ -407,7 +407,7 @@ async function handleCreateTransaction(e) {
     updateTxFxPreview();
     populateCategorySelect("txCategory", txType);
     closeModal("txModal");
-    await Promise.all([loadSummary(), loadTransactions(), loadLimits()]);
+    await Promise.all([loadSummary(), loadTransactions(), loadLimits(), loadBadges(true)]);
   } catch (err) {
     showBoxAlert("txAlert", "error", "Bağlantı hatası: " + err.message);
   } finally {
@@ -642,7 +642,7 @@ async function deleteTransaction(id) {
   });
   if (res.status === 401) { redirectToAuth(); return; }
   if (res.ok) {
-    await Promise.all([loadSummary(), loadTransactions(), loadLimits()]);
+  await Promise.all([loadSummary(), loadTransactions(), loadLimits(), loadBadges(true)]);
   }
 }
 
@@ -726,7 +726,7 @@ async function deleteLimit(id) {
   });
   if (res.status === 401) { redirectToAuth(); return; }
   if (res.ok) {
-    await loadLimits();
+    await Promise.all([loadLimits(), loadBadges(true)]);
   } else {
     alert("Limit silinemedi: " + (await res.text()));
   }
@@ -906,7 +906,7 @@ async function handleSaveLimit(e) {
     populateCategorySelect("limitCategory", "EXPENSE");
     document.getElementById("limitAmount").value = "";
     closeModal("limitModal");
-    await loadLimits();
+    await Promise.all([loadLimits(), loadBadges(true)]);
   } catch (err) {
     showBoxAlert("limitAlert", "error", "Bağlantı hatası: " + err.message);
   } finally {
@@ -1067,6 +1067,267 @@ populateCategorySelect("txCategory", "EXPENSE");
 populateCategorySelect("limitCategory", "EXPENSE");
 populateCategorySelect("recCategory", "EXPENSE");
 
+
+const BADGE_META = {
+  DISCIPLINED_BUDGETER: { icon: "🛡️", title: "Disiplinli Bütçeci" },
+  GOAL_HUNTER: { icon: "🎯", title: "Hedef Avcısı" },
+  CONSISTENT_LOGGER: { icon: "🔥", title: "Düzenli Kayıtçı" }
+};
+
+let badgeToastTimer = null;
+
+function showBadgeToast(codes) {
+  if (!Array.isArray(codes) || codes.length === 0) return;
+  const toast = document.getElementById("badgeToast");
+  if (!toast) return;
+
+  const first = BADGE_META[codes[0]] || { icon: "🏆", title: codes[0] };
+  const names = codes.map(c => (BADGE_META[c] ? BADGE_META[c].title : c)).join(", ");
+
+  toast.innerHTML = `
+    <span class="badge-toast-icon">${first.icon}</span>
+    <div>
+      <div class="badge-toast-title">Yeni Rozet Kazanıldı!</div>
+      <div class="badge-toast-text">${escapeHtml(names)}</div>
+    </div>
+  `;
+  toast.classList.remove("hidden");
+
+  if (badgeToastTimer) clearTimeout(badgeToastTimer);
+  badgeToastTimer = setTimeout(() => {
+    toast.classList.add("hidden");
+  }, 5000);
+}
+
+function openGoalModal() {
+  clearBoxAlert("goalAlert");
+  document.getElementById("goalTitle").value = "";
+  document.getElementById("goalTarget").value = "";
+  document.getElementById("goalCurrent").value = "0";
+  document.getElementById("goalModal").classList.remove("hidden");
+}
+
+function openContributeModal(goalId, goalTitle) {
+  clearBoxAlert("contributeAlert");
+  document.getElementById("contributeGoalId").value = String(goalId);
+  document.getElementById("contributeGoalName").textContent = goalTitle || "Tasarruf Hedefi";
+  document.getElementById("contributeAmount").value = "";
+  document.getElementById("contributeModal").classList.remove("hidden");
+  document.getElementById("contributeAmount").focus();
+}
+
+async function loadGoals() {
+  const res = await fetch("/api/goals", { credentials: "same-origin" });
+  if (res.status === 401) { redirectToAuth(); return; }
+  if (!res.ok) return;
+
+  const data = await res.json();
+  const items = data.goals || [];
+  const countEl = document.getElementById("goalsCount");
+  if (countEl) countEl.textContent = `${items.length} hedef`;
+
+  const container = document.getElementById("goalsList");
+  if (!container) return;
+
+  if (items.length === 0) {
+    container.innerHTML = `<div class="empty-cell">Henüz tasarruf hedefi eklenmedi. <strong>+ Hedef Ekle</strong> ile ilk hedefinizi oluşturabilirsiniz.</div>`;
+    return;
+  }
+
+  container.innerHTML = items.map(goal => {
+    const pct = Math.min(100, Math.max(0, Number(goal.percentage || 0)));
+    const isDone = Boolean(goal.completed);
+    const goalId = Number(goal.id) || 0;
+    const remaining = Math.max(0, Number(goal.target_amount || 0) - Number(goal.current_amount || 0));
+
+    return `
+      <div class="goal-item ${isDone ? "completed" : ""}">
+        <div class="goal-head">
+          <div class="goal-title-wrap">
+            <span class="goal-title" title="${escapeHtml(goal.title)}">${escapeHtml(goal.title)}</span>
+            ${isDone ? `<span class="goal-done-pill">Tamamlandı</span>` : ""}
+          </div>
+          <div class="goal-actions">
+            ${isDone ? "" : `<button type="button" class="goal-add-btn" data-action="contribute-goal" data-id="${goalId}" data-title="${escapeHtml(goal.title)}">+ Ekle</button>`}
+            <button type="button" class="mini-del-btn" data-action="delete-goal" data-id="${goalId}" title="Hedefi Sil">×</button>
+          </div>
+        </div>
+        <div class="goal-progress-track">
+          <div class="goal-progress-fill" style="width: ${pct}%;"></div>
+        </div>
+        <div class="goal-foot">
+          <span><strong>${formatTRY(goal.current_amount)}</strong> / ${formatTRY(goal.target_amount)}</span>
+          <span>${isDone ? "%100" : `%${pct.toFixed(1)} • Kalan: ${formatTRY(remaining)}`}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+document.getElementById("goalsList")?.addEventListener("click", (e) => {
+  const addBtn = e.target.closest('button[data-action="contribute-goal"]');
+  if (addBtn) {
+    openContributeModal(Number(addBtn.dataset.id), addBtn.dataset.title || "");
+    return;
+  }
+  const delBtn = e.target.closest('button[data-action="delete-goal"]');
+  if (delBtn) {
+    deleteGoal(Number(delBtn.dataset.id));
+  }
+});
+
+async function handleCreateGoal(e) {
+  e.preventDefault();
+  clearBoxAlert("goalAlert");
+
+  const btn = document.getElementById("goalSubmitBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Kaydediliyor...";
+  }
+
+  const payload = {
+    title: document.getElementById("goalTitle").value.trim(),
+    target_amount: parseFloat(document.getElementById("goalTarget").value),
+    current_amount: parseFloat(document.getElementById("goalCurrent").value || "0")
+  };
+
+  try {
+    const res = await fetch("/api/goals", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload)
+    });
+    if (res.status === 401) { redirectToAuth(); return; }
+    const text = await res.text();
+    if (!res.ok) {
+      showBoxAlert("goalAlert", "error", `Hata (${res.status}): ${text}`);
+      return;
+    }
+
+    const data = JSON.parse(text);
+    closeModal("goalModal");
+    await Promise.all([loadGoals(), loadBadges(false)]);
+    if (data.newly_unlocked?.length) {
+      showBadgeToast(data.newly_unlocked);
+    }
+  } catch (err) {
+    showBoxAlert("goalAlert", "error", "Bağlantı hatası: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Hedefi Kaydet";
+    }
+  }
+}
+
+async function handleContributeGoal(e) {
+  e.preventDefault();
+  clearBoxAlert("contributeAlert");
+
+  const goalId = document.getElementById("contributeGoalId").value;
+  const amount = parseFloat(document.getElementById("contributeAmount").value);
+  const btn = document.getElementById("contributeSubmitBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Ekleniyor...";
+  }
+
+  try {
+    const res = await fetch(`/api/goals/${encodeURIComponent(goalId)}/contribute`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: jsonHeaders(),
+      body: JSON.stringify({ amount })
+    });
+    if (res.status === 401) { redirectToAuth(); return; }
+    const text = await res.text();
+    if (!res.ok) {
+      showBoxAlert("contributeAlert", "error", `Hata (${res.status}): ${text}`);
+      return;
+    }
+
+    const data = JSON.parse(text);
+    closeModal("contributeModal");
+    await Promise.all([loadGoals(), loadBadges(false)]);
+    if (data.newly_unlocked?.length) {
+      showBadgeToast(data.newly_unlocked);
+    }
+  } catch (err) {
+    showBoxAlert("contributeAlert", "error", "Bağlantı hatası: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Birikimi Ekle";
+    }
+  }
+}
+
+async function deleteGoal(id) {
+  if (!id) return;
+  if (!confirm("Bu tasarruf hedefini silmek istediğinize emin misiniz?")) return;
+
+  const res = await fetch(`/api/goals/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin"
+  });
+  if (res.status === 401) { redirectToAuth(); return; }
+  if (res.ok) {
+    await Promise.all([loadGoals(), loadBadges(false)]);
+  }
+}
+
+async function loadBadges(showToast = false) {
+  const res = await fetch("/api/badges", { credentials: "same-origin" });
+  if (res.status === 401) { redirectToAuth(); return; }
+  if (!res.ok) return;
+
+  const data = await res.json();
+  const items = data.badges || [];
+  const countBadge = document.getElementById("badgesCountBadge");
+  if (countBadge) {
+    countBadge.textContent = `${Number(data.earned_count || 0)} / ${Number(data.total_count || items.length)} Kazanıldı`;
+  }
+
+  const container = document.getElementById("badgesList");
+  if (!container) return;
+
+  container.innerHTML = items.map(badge => {
+    const meta = BADGE_META[badge.code] || { icon: "🏆", title: badge.title };
+    const isEarned = Boolean(badge.earned);
+    const target = Number(badge.progress_target || 0);
+    const current = Number(badge.progress_current || 0);
+    const pct = isEarned ? 100 : (target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0);
+    const earnedSub = isEarned && badge.earned_at ? ` • ${formatShortDate(badge.earned_at)}` : "";
+
+    return `
+      <div class="badge-card ${isEarned ? "earned" : "locked"}">
+        <div>
+          <div class="badge-top">
+            <div class="badge-icon">${meta.icon}</div>
+            <span class="badge-status-pill ${isEarned ? "earned" : "locked"}">${isEarned ? "Kazanıldı" : "Kilitli"}</span>
+          </div>
+          <div class="badge-title">${escapeHtml(badge.title)}</div>
+          <div class="badge-desc">${escapeHtml(badge.description)}</div>
+        </div>
+        <div>
+          <div class="badge-progress-track">
+            <div class="badge-progress-fill" style="width: ${pct}%;"></div>
+          </div>
+          <div class="badge-progress-text">${escapeHtml(badge.progress_text)}${earnedSub}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (showToast && Array.isArray(data.newly_unlocked) && data.newly_unlocked.length > 0) {
+    showBadgeToast(data.newly_unlocked);
+  }
+}
+
+
+
 async function refreshAll() {
   const ok = await loadProfile();
   if (!ok) return;
@@ -1076,9 +1337,12 @@ async function refreshAll() {
     loadTransactions(),
     loadLimits(),
     loadRecurring(),
+    loadGoals(),
+    loadBadges(false),
     loadExportQuota()
   ]);
 }
+
 
 updateMonthUI();
 refreshAll();
