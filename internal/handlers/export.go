@@ -132,7 +132,11 @@ func (a *App) ExportTransactionsExcelHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, title, amount, type, category, created_at
+		SELECT id, title, amount,
+		       COALESCE(currency, 'TRY'),
+		       COALESCE(original_amount, amount),
+		       COALESCE(exchange_rate, 1.0),
+		       type, category, created_at
 		FROM transactions
 		WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
 		ORDER BY created_at ASC, id ASC`,
@@ -145,18 +149,25 @@ func (a *App) ExportTransactionsExcelHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	type exportRow struct {
-		ID        int
-		Title     string
-		Amount    float64
-		Type      string
-		Category  string
-		CreatedAt time.Time
+		ID             int
+		Title          string
+		Amount         float64
+		Currency       string
+		OriginalAmount float64
+		ExchangeRate   float64
+		Type           string
+		Category       string
+		CreatedAt      time.Time
 	}
 
 	var exportRows []exportRow
 	for rows.Next() {
 		var row exportRow
-		if err := rows.Scan(&row.ID, &row.Title, &row.Amount, &row.Type, &row.Category, &row.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&row.ID, &row.Title, &row.Amount,
+			&row.Currency, &row.OriginalAmount, &row.ExchangeRate,
+			&row.Type, &row.Category, &row.CreatedAt,
+		); err != nil {
 			rows.Close()
 			log.Printf("❌ Excel işlem satırı okunamadı (user_id=%d): %v", authUserID, err)
 			http.Error(w, "İşlemler okunurken hata oluştu.", http.StatusInternalServerError)
@@ -178,11 +189,26 @@ func (a *App) ExportTransactionsExcelHandler(w http.ResponseWriter, r *http.Requ
 	sheet := "Gelir-Gider"
 	f.SetSheetName("Sheet1", sheet)
 
-	headers := []string{"İşlem No", "Tarih", "Tür", "Kategori", "Açıklama", "Tutar (TL)"}
+	headers := []string{
+		"İşlem No", "Tarih", "Tür", "Kategori", "Açıklama",
+		"Para Birimi", "Orijinal Tutar", "Kur", "Tutar (TL)",
+	}
 	headerStyle, _ := f.NewStyle(&excelize.Style{
 		Font:      &excelize.Font{Bold: true, Color: "#FFFFFF"},
 		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#0F766E"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+	})
+	centerStyle, _ := f.NewStyle(&excelize.Style{
+		Alignment: &excelize.Alignment{Horizontal: "center"},
+	})
+	moneyFmt := "#,##0.00"
+	rateFmt := "0.0000"
+	moneyStyle, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &moneyFmt})
+	rateStyle, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &rateFmt})
+	boldStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	boldMoneyStyle, _ := f.NewStyle(&excelize.Style{
+		Font:         &excelize.Font{Bold: true},
+		CustomNumFmt: &moneyFmt,
 	})
 
 	for idx, h := range headers {
@@ -198,12 +224,19 @@ func (a *App) ExportTransactionsExcelHandler(w http.ResponseWriter, r *http.Requ
 	for _, row := range exportRows {
 		typeLabel := "Gider"
 		signedAmount := -row.Amount
+		signedOriginal := -row.OriginalAmount
 		if row.Type == "INCOME" {
 			typeLabel = "Gelir"
 			signedAmount = row.Amount
+			signedOriginal = row.OriginalAmount
 			totalIncome += row.Amount
 		} else {
 			totalExpense += row.Amount
+		}
+
+		currency := strings.ToUpper(strings.TrimSpace(row.Currency))
+		if currency == "" {
+			currency = "TRY"
 		}
 
 		f.SetCellValue(sheet, fmt.Sprintf("A%d", rowNum), row.ID)
@@ -211,32 +244,45 @@ func (a *App) ExportTransactionsExcelHandler(w http.ResponseWriter, r *http.Requ
 		f.SetCellValue(sheet, fmt.Sprintf("C%d", rowNum), typeLabel)
 		f.SetCellValue(sheet, fmt.Sprintf("D%d", rowNum), row.Category)
 		f.SetCellValue(sheet, fmt.Sprintf("E%d", rowNum), row.Title)
-		f.SetCellValue(sheet, fmt.Sprintf("F%d", rowNum), signedAmount)
+		f.SetCellValue(sheet, fmt.Sprintf("F%d", rowNum), currency)
+		f.SetCellValue(sheet, fmt.Sprintf("G%d", rowNum), signedOriginal)
+		f.SetCellValue(sheet, fmt.Sprintf("H%d", rowNum), row.ExchangeRate)
+		f.SetCellValue(sheet, fmt.Sprintf("I%d", rowNum), signedAmount)
+
+		f.SetCellStyle(sheet, fmt.Sprintf("F%d", rowNum), fmt.Sprintf("F%d", rowNum), centerStyle)
+		f.SetCellStyle(sheet, fmt.Sprintf("G%d", rowNum), fmt.Sprintf("G%d", rowNum), moneyStyle)
+		f.SetCellStyle(sheet, fmt.Sprintf("H%d", rowNum), fmt.Sprintf("H%d", rowNum), rateStyle)
+		f.SetCellStyle(sheet, fmt.Sprintf("I%d", rowNum), fmt.Sprintf("I%d", rowNum), moneyStyle)
 		rowNum++
 	}
 
 	rowNum++
-	boldStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
-	f.SetCellValue(sheet, fmt.Sprintf("E%d", rowNum), "Toplam Gelir:")
-	f.SetCellValue(sheet, fmt.Sprintf("F%d", rowNum), totalIncome)
-	f.SetCellStyle(sheet, fmt.Sprintf("E%d", rowNum), fmt.Sprintf("F%d", rowNum), boldStyle)
+	f.SetCellValue(sheet, fmt.Sprintf("H%d", rowNum), "Toplam Gelir:")
+	f.SetCellValue(sheet, fmt.Sprintf("I%d", rowNum), totalIncome)
+	f.SetCellStyle(sheet, fmt.Sprintf("H%d", rowNum), fmt.Sprintf("H%d", rowNum), boldStyle)
+	f.SetCellStyle(sheet, fmt.Sprintf("I%d", rowNum), fmt.Sprintf("I%d", rowNum), boldMoneyStyle)
 
 	rowNum++
-	f.SetCellValue(sheet, fmt.Sprintf("E%d", rowNum), "Toplam Gider:")
-	f.SetCellValue(sheet, fmt.Sprintf("F%d", rowNum), -totalExpense)
-	f.SetCellStyle(sheet, fmt.Sprintf("E%d", rowNum), fmt.Sprintf("F%d", rowNum), boldStyle)
+	f.SetCellValue(sheet, fmt.Sprintf("H%d", rowNum), "Toplam Gider:")
+	f.SetCellValue(sheet, fmt.Sprintf("I%d", rowNum), -totalExpense)
+	f.SetCellStyle(sheet, fmt.Sprintf("H%d", rowNum), fmt.Sprintf("H%d", rowNum), boldStyle)
+	f.SetCellStyle(sheet, fmt.Sprintf("I%d", rowNum), fmt.Sprintf("I%d", rowNum), boldMoneyStyle)
 
 	rowNum++
-	f.SetCellValue(sheet, fmt.Sprintf("E%d", rowNum), "Net Bakiye:")
-	f.SetCellValue(sheet, fmt.Sprintf("F%d", rowNum), totalIncome-totalExpense)
-	f.SetCellStyle(sheet, fmt.Sprintf("E%d", rowNum), fmt.Sprintf("F%d", rowNum), boldStyle)
+	f.SetCellValue(sheet, fmt.Sprintf("H%d", rowNum), "Net Bakiye:")
+	f.SetCellValue(sheet, fmt.Sprintf("I%d", rowNum), totalIncome-totalExpense)
+	f.SetCellStyle(sheet, fmt.Sprintf("H%d", rowNum), fmt.Sprintf("H%d", rowNum), boldStyle)
+	f.SetCellStyle(sheet, fmt.Sprintf("I%d", rowNum), fmt.Sprintf("I%d", rowNum), boldMoneyStyle)
 
 	f.SetColWidth(sheet, "A", "A", 12)
 	f.SetColWidth(sheet, "B", "B", 18)
 	f.SetColWidth(sheet, "C", "C", 12)
 	f.SetColWidth(sheet, "D", "D", 18)
 	f.SetColWidth(sheet, "E", "E", 34)
-	f.SetColWidth(sheet, "F", "F", 16)
+	f.SetColWidth(sheet, "F", "F", 13)
+	f.SetColWidth(sheet, "G", "G", 16)
+	f.SetColWidth(sheet, "H", "H", 16)
+	f.SetColWidth(sheet, "I", "I", 18)
 
 	buf, err := f.WriteToBuffer()
 	if err != nil {

@@ -21,14 +21,24 @@ CREATE TABLE IF NOT EXISTS company_profiles (
 );
 
 CREATE TABLE IF NOT EXISTS transactions (
-    id         SERIAL PRIMARY KEY,
-    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title      VARCHAR(120) NOT NULL,
-    amount     NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
-    type       VARCHAR(10) NOT NULL CHECK (type IN ('INCOME', 'EXPENSE')),
-    category   VARCHAR(50) NOT NULL DEFAULT 'Genel',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id              SERIAL PRIMARY KEY,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title           VARCHAR(120) NOT NULL,
+    amount          NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    type            VARCHAR(10) NOT NULL CHECK (type IN ('INCOME', 'EXPENSE')),
+    category        VARCHAR(50) NOT NULL DEFAULT 'Genel',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    currency        VARCHAR(3) NOT NULL DEFAULT 'TRY',
+    original_amount NUMERIC(15, 2),
+    exchange_rate   NUMERIC(15, 6) NOT NULL DEFAULT 1.000000
 );
+
+ALTER TABLE transactions
+    ADD COLUMN IF NOT EXISTS currency VARCHAR(3) NOT NULL DEFAULT 'TRY',
+    ADD COLUMN IF NOT EXISTS original_amount NUMERIC(15, 2),
+    ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(15, 6) NOT NULL DEFAULT 1.000000;
+
+UPDATE transactions SET original_amount = amount WHERE original_amount IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_transactions_user_created ON transactions (user_id, created_at DESC);
 
