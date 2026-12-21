@@ -321,17 +321,28 @@
           <label for="txTitle">İşlem Açıklaması</label>
           <input type="text" id="txTitle" placeholder="Örn: Market Alışverişi" required />
         </div>
-        <div class="form-row-2">
+                <div class="form-row-2">
           <div class="form-group">
-            <label for="txAmount">Tutar (₺)</label>
-            <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="0.00" required />
+            <label for="txAmount">Tutar</label>
+            <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="0.00" oninput="updateTxFxPreview()" required />
           </div>
           <div class="form-group">
-            <label for="txCategory">Kategori</label>
-            <select id="txCategory" onchange="toggleCustomCategory('txCategory', 'txCategoryCustom')" required></select>
-            <input type="text" id="txCategoryCustom" maxlength="25" placeholder="Özel kategori adı" style="display:none; margin-top:8px;" />
+            <label for="txCurrency">Para Birimi</label>
+            <select id="txCurrency" onchange="updateTxFxPreview()">
+              <option value="TRY" selected>TRY (₺)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="USD">USD ($)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
           </div>
         </div>
+        <div id="txFxPreview" style="display:none; margin:-4px 0 12px; padding:8px 10px; border-radius:8px; background:#f8fafc; border:1px solid var(--border); font-size:12px; color:#475569;"></div>
+        <div class="form-group">
+          <label for="txCategory">Kategori</label>
+          <select id="txCategory" onchange="toggleCustomCategory('txCategory', 'txCategoryCustom')" required></select>
+          <input type="text" id="txCategoryCustom" maxlength="25" placeholder="Özel kategori adı" style="display:none; margin-top:8px;" />
+        </div>
+
         <div class="modal-actions">
           <button type="button" class="btn-secondary" onclick="closeModal('txModal')">İptal</button>
           <button type="submit" id="txSubmitBtn" class="btn-primary">İşlemi Kaydet</button>
@@ -410,6 +421,6 @@
       </form>
     </div>
   </div>
-  <script src="/static/js/dashboard.js?v=1"></script>
+  <script src="/static/js/dashboard.js?v=2"></script>
 </body>
 </html>

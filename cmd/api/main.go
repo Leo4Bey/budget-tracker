@@ -227,6 +227,12 @@ func main() {
 		middleware.RequireAuth(rdb, app.GetBalanceSummaryHandler),
 	)
 
+	mux.HandleFunc("GET /api/rates",
+		middleware.RateLimit(rdb, "fx_rates", 60, time.Minute,
+			middleware.RequireAuth(rdb, app.GetExchangeRateHandler),
+		),
+	)
+
 	// Kategori Limitleri
 	mux.HandleFunc("POST /api/limits",
 		middleware.RateLimit(rdb, "set_limit", 20, time.Minute,

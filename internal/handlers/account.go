@@ -58,12 +58,15 @@ func sanitizeAmount(val float64) (float64, bool) {
 }
 
 type TransactionItem struct {
-	ID        int       `json:"id"`
-	Title     string    `json:"title"`
-	Amount    float64   `json:"amount"`
-	Type      string    `json:"type"`
-	Category  string    `json:"category"`
-	CreatedAt time.Time `json:"created_at"`
+	ID             int       `json:"id"`
+	Title          string    `json:"title"`
+	Amount         float64   `json:"amount"`
+	Currency       string    `json:"currency"`
+	OriginalAmount float64   `json:"original_amount"`
+	ExchangeRate   float64   `json:"exchange_rate"`
+	Type           string    `json:"type"`
+	Category       string    `json:"category"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // GET /api/profile
@@ -139,7 +142,11 @@ func (a *App) ListTransactionsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		query := `
-			SELECT id, title, amount, type, category, created_at
+			SELECT id, title, amount,
+			       COALESCE(currency, 'TRY'),
+			       COALESCE(original_amount, amount),
+			       COALESCE(exchange_rate, 1.0),
+			       type, category, created_at
 			FROM transactions
 			WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
 			ORDER BY created_at DESC, id DESC
@@ -147,7 +154,11 @@ func (a *App) ListTransactionsHandler(w http.ResponseWriter, r *http.Request) {
 		rows, err = a.DB.QueryContext(ctx, query, authUserID, startTime, endTime)
 	} else {
 		query := `
-			SELECT id, title, amount, type, category, created_at
+			SELECT id, title, amount,
+			       COALESCE(currency, 'TRY'),
+			       COALESCE(original_amount, amount),
+			       COALESCE(exchange_rate, 1.0),
+			       type, category, created_at
 			FROM transactions
 			WHERE user_id = $1
 			ORDER BY created_at DESC, id DESC
@@ -165,7 +176,11 @@ func (a *App) ListTransactionsHandler(w http.ResponseWriter, r *http.Request) {
 	items := make([]TransactionItem, 0)
 	for rows.Next() {
 		var item TransactionItem
-		if err := rows.Scan(&item.ID, &item.Title, &item.Amount, &item.Type, &item.Category, &item.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&item.ID, &item.Title, &item.Amount,
+			&item.Currency, &item.OriginalAmount, &item.ExchangeRate,
+			&item.Type, &item.Category, &item.CreatedAt,
+		); err != nil {
 			log.Printf("❌ İşlem satırı okunamadı (user_id=%d): %v", authUserID, err)
 			http.Error(w, "İşlemler okunurken hata oluştu.", http.StatusInternalServerError)
 			return

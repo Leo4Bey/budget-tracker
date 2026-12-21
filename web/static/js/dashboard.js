@@ -197,6 +197,74 @@ function formatTRY(val) {
   return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Number(val || 0));
 }
 
+const fxRateCache = { TRY: 1 };
+
+function formatCurrency(val, currency = "TRY") {
+  const cur = String(currency || "TRY").toUpperCase();
+  try {
+    return new Intl.NumberFormat("tr-TR", { style: "currency", currency: cur }).format(Number(val || 0));
+  } catch (_) {
+    return `${Number(val || 0).toFixed(2)} ${cur}`;
+  }
+}
+
+async function fetchRateToTRY(currency) {
+  const cur = String(currency || "TRY").toUpperCase();
+  if (cur === "TRY") return 1;
+  if (fxRateCache[cur]) return fxRateCache[cur];
+
+  const res = await fetch(`/api/rates?from=${encodeURIComponent(cur)}`, {
+    credentials: "same-origin"
+  });
+  if (res.status === 401) { redirectToAuth(); return null; }
+  if (!res.ok) throw new Error(await res.text());
+
+  const data = await res.json();
+  const rate = Number(data.rate);
+  if (!rate || rate <= 0) throw new Error("Geçersiz kur");
+  fxRateCache[cur] = rate;
+  return rate;
+}
+
+async function updateTxFxPreview() {
+  const previewEl = document.getElementById("txFxPreview");
+  const currencyEl = document.getElementById("txCurrency");
+  const amountEl = document.getElementById("txAmount");
+  if (!previewEl || !currencyEl || !amountEl) return;
+
+  const currency = currencyEl.value || "TRY";
+  if (currency === "TRY") {
+    previewEl.style.display = "none";
+    previewEl.textContent = "";
+    return;
+  }
+
+  previewEl.style.display = "block";
+  previewEl.textContent = `Anlık ${currency}/TRY kuru yükleniyor...`;
+
+  try {
+    const rate = await fetchRateToTRY(currency);
+    if (!rate || currencyEl.value !== currency) return;
+
+    const amount = parseFloat(amountEl.value);
+    const rateFormatted = rate.toLocaleString("tr-TR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4
+    });
+
+    if (!isNaN(amount) && amount > 0) {
+      previewEl.textContent = `≈ ${formatTRY(amount * rate)} (1 ${currency} = ${rateFormatted} ₺)`;
+    } else {
+      previewEl.textContent = `Güncel Kur: 1 ${currency} = ${rateFormatted} ₺`;
+    }
+  } catch (_) {
+    if (currencyEl.value === currency) {
+      previewEl.textContent = "Kur önizlemesi alınamadı; kayıt sırasında tekrar denenecektir.";
+    }
+  }
+}
+
+
 function formatDueDate(dueDay) {
   const year = selectedDate.getFullYear();
   const month = selectedDate.getMonth() + 1;
@@ -248,8 +316,12 @@ function openTxModal() {
   if (isPastMonth(selectedDate)) return;
   clearBoxAlert("txAlert");
   populateCategorySelect("txCategory", txType);
+  const currencyEl = document.getElementById("txCurrency");
+  if (currencyEl) currencyEl.value = "TRY";
+  updateTxFxPreview();
   document.getElementById("txModal").classList.remove("hidden");
 }
+
 
 function openLimitModal(category = "", amount = "") {
   clearBoxAlert("limitAlert");
@@ -308,9 +380,11 @@ async function handleCreateTransaction(e) {
   const payload = {
     title: document.getElementById("txTitle").value.trim(),
     amount: parseFloat(document.getElementById("txAmount").value),
+    currency: document.getElementById("txCurrency")?.value || "TRY",
     type: txType,
     category: category
   };
+
 
   try {
     const res = await fetch("/api/transactions", {
@@ -328,6 +402,9 @@ async function handleCreateTransaction(e) {
 
     document.getElementById("txTitle").value = "";
     document.getElementById("txAmount").value = "";
+    const currencyEl = document.getElementById("txCurrency");
+    if (currencyEl) currencyEl.value = "TRY";
+    updateTxFxPreview();
     populateCategorySelect("txCategory", txType);
     closeModal("txModal");
     await Promise.all([loadSummary(), loadTransactions(), loadLimits()]);
@@ -518,10 +595,16 @@ async function loadTransactions() {
     return;
   }
 
-  tbody.innerHTML = items.map(item => {
+    tbody.innerHTML = items.map(item => {
     const isInc = item.type === "INCOME";
     const sign = isInc ? "+" : "-";
     const txId = Number(item.id) || 0;
+    const currency = String(item.currency || "TRY").toUpperCase();
+    const isFx = currency !== "TRY" && Number(item.original_amount) > 0;
+    const fxSub = isFx
+      ? `<div style="font-size:11px;font-weight:500;color:#64748b;margin-top:2px;">${formatCurrency(item.original_amount, currency)} • Kur: ${Number(item.exchange_rate || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</div>`
+      : "";
+
     return `
       <tr>
         <td style="color:#64748b;font-weight:600;white-space:nowrap;">${formatShortDate(item.created_at)}</td>
@@ -532,13 +615,17 @@ async function loadTransactions() {
           </div>
         </td>
         <td><span class="cat-pill ${isInc ? "cat-pill-inc" : "cat-pill-exp"}" title="${escapeHtml(item.category)}">${escapeHtml(item.category)}</span></td>
-        <td class="right ${isInc ? "amt-inc" : "amt-exp"}">${sign} ${formatTRY(item.amount)}</td>
+        <td class="right ${isInc ? "amt-inc" : "amt-exp"}">
+          <div>${sign} ${formatTRY(item.amount)}</div>
+          ${fxSub}
+        </td>
         <td class="right">
           <button type="button" class="mini-del-btn" data-action="delete-tx" data-id="${txId}" title="İşlemi Sil">×</button>
         </td>
       </tr>
     `;
   }).join("");
+
 }
 
 document.getElementById("txTableBody")?.addEventListener("click", (e) => {
